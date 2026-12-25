@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+  <title>Ball in the Desert</title>
+  <style>
+    :root { --ink:#3a250f; --cream:#fff3c9; --orange:#f1a23a; --red:#dc4e33; --sky:#65b8de; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; font-family:Georgia, serif; }
+    body { background:#65b8de; color:var(--ink); touch-action:none; }
+    #game { position:relative; width:100%; height:100%; overflow:hidden; background:linear-gradient(#64b9df 0 58%, #efbd70 58%, #c98643 100%); }
+    canvas { position:absolute; inset:0; width:100%; height:100%; }
+    #hud { position:absolute; z-index:5; left:0; right:0; top:max(10px,env(safe-area-inset-top)); display:flex; justify-content:center; gap:12px; pointer-events:none; }
+    .pill { min-width:145px; text-align:center; background:rgba(255,246,204,.93); border:3px solid var(--ink); border-radius:18px; box-shadow:0 4px 0 rgba(58,37,15,.18); padding:8px 15px; font-size:20px; font-weight:900; }
+    #streak { color:#b43d28; }
+    #start, #over { position:absolute; z-index:20; inset:0; display:grid; place-items:center; background:rgba(53,123,158,.28); backdrop-filter:blur(3px); }
+    .card { width:min(560px,calc(100% - 30px)); text-align:center; background:#fff0c2; border:5px solid var(--ink); border-radius:24px; box-shadow:0 12px 0 rgba(58,37,15,.22); padding:24px; }
+    .card h1 { margin:0 0 6px; color:#cf502c; font-size:clamp(38px,8vw,66px); line-height:.92; text-shadow:2px 3px 0 #f7d77a; }
+    .card p { margin:10px auto 16px; max-width:430px; font-size:18px; line-height:1.35; }
+    button { appearance:none; border:4px solid var(--ink); border-radius:14px; background:#f5ae45; color:var(--ink); font:900 22px Georgia,serif; padding:12px 28px; box-shadow:0 5px 0 var(--ink); cursor:pointer; }
+    button:active { transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+    #over { display:none; }
+    #controls { position:absolute; z-index:8; left:18px; right:18px; bottom:max(18px,env(safe-area-inset-bottom)); display:flex; justify-content:space-between; pointer-events:none; }
+    .control { width:78px; height:78px; display:grid; place-items:center; pointer-events:auto; border:4px solid var(--ink); border-radius:50%; background:rgba(255,240,194,.82); box-shadow:0 5px 0 rgba(58,37,15,.25); font-size:38px; font-family:Arial,sans-serif; user-select:none; }
+    .control:active { background:#f5ae45; transform:translateY(3px); }
+    #jump { margin-right:5px; font-weight:bold; }
+    @media (max-height:520px) { .card { padding:14px; } .card h1 { font-size:42px;} .card p { margin:5px auto 10px;} .control {width:62px;height:62px;} }
+  </style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+  <div id="hud"><div class="pill">Fried chicken <span id="score">0</span>/12</div><div class="pill" id="streak">Streak ×1</div></div>
+  <div id="start">
+    <div class="card"><h1>DESERT<br>BALL DASH</h1><p>Roll through the blue-sky desert. Gather fried chicken, dodge tumbleweeds, and help the cowboy wrangle the wild animals!</p><button id="play">Ride &amp; Roll</button></div>
+  </div>
+  <div id="over">
+    <div class="card"><h1 id="overTitle">Sunset!</h1><p id="overText"></p><button id="again">Ride Again</button></div>
+  </div>
+  <div id="controls"><div><div class="control" id="left">◀</div></div><div style="display:flex"><div class="control" id="right">▶</div></div></div>
+</div>
+<script>
+(() => {
+const canvas=document.getElementById('canvas'), ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'), streakEl=document.getElementById('streak');
+let W,H,dpr,ground,player,items,animals,particles,keys={},running=false,won=false,score=0,streak=1,last=0,spawnTimer=0,animalTimer=0,timeLeft=75;
+function resize(){ dpr=Math.min(devicePixelRatio||1,2); W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);ground=H*.72; }
+addEventListener('resize',resize);resize();
+function reset(){player={x:W*.22,y:ground-38,vx:0,vy:0,r:30,rot:0};items=[];animals=[];particles=[];score=0;streak=1;timeLeft=75;spawnTimer=.5;animalTimer=2;won=false;updateHud();}
+function updateHud(){scoreEl.textContent=score;streakEl.textContent='Streak ×'+streak;}
+function start(){reset();document.getElementById('start').style.display='none';document.getElementById('over').style.display='none';running=true;last=performance.now();requestAnimationFrame(loop);}
+document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;
+function loop(now){if(!running)return;let dt=Math.min((now-last)/1000,.032);last=now;update(dt);draw();requestAnimationFrame(loop);}
+function update(dt){timeLeft-=dt;if(timeLeft<=0){end(false);return;}spawnTimer-=dt;if(spawnTimer<=0){spawnItem();spawnTimer=.9+Math.random()*1.2;}animalTimer-=dt;if(animalTimer<=0){spawnAnimal();animalTimer=1.8+Math.random()*2.2;}
+  let accel=(keys.ArrowLeft||keys.KeyA||keys.touchLeft?-1:0)+(keys.ArrowRight||keys.KeyD||keys.touchRight?1:0);player.vx+=accel*760*dt;player.vx*=Math.pow(.08,dt);player.vx=Math.max(-330,Math.min(330,player.vx));player.x+=player.vx*dt;if(player.x<32){player.x=32;player.vx=0;}if(player.x>W-32){player.x=W-32;player.vx=0;}player.rot+=player.vx*dt/34;
+  for(let i=items.length-1;i>=0;i--){let o=items[i];o.y+=o.vy*dt;o.vy+=420*dt;if(o.y>ground-18){o.y=ground-18;o.vy*=-.35;if(Math.abs(o.vy)<20)o.vy=0;}if(Math.hypot(player.x-o.x,player.y-o.y)<55){score++;streak=Math.min(5,streak+1);updateHud();burst(o.x,o.y,'#ffc94a');items.splice(i,1);if(score>=12)end(true);}}
+  for(let i=animals.length-1;i>=0;i--){let a=animals[i];a.x+=a.vx*dt;a.wobble+=dt*4;if(a.x<-80||a.x>W+80)animals.splice(i,1);else if(Math.hypot(player.x-a.x,player.y-a.y)<50){end(false);}}
+  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.life-=dt;});particles=particles.filter(p=>p.life>0);
+}
+function spawnItem(){items.push({x:60+Math.random()*(W-120),y:-30,vx:0,vy:120+Math.random()*90});}
+function spawnAnimal(){let side=Math.random()<.5?-60:W+60;let type=Math.random()<.5?'cactus':'tumble';animals.push({x:side,y:ground-28,vx:(side<0?1:-1)*(120+Math.random()*90),wobble:0,type});}
+function burst(x,y,c){for(let i=0;i<12;i++){let a=Math.PI*2*i/12;particles.push({x,y,vx:Math.cos(a)*(50+Math.random()*100),vy:Math.sin(a)*(50+Math.random()*100)-60,life:.5+Math.random()*0.5,c});}}
+function end(win){running=false;won=win;document.getElementById('over').style.display='grid';document.getElementById('overTitle').textContent=win?'Yeehaw!':'Whoops!';document.getElementById('overText').textContent=win?`The cowboy says: “That was one fine feast!” You gathered all 12 chicken pieces.`:`You gathered ${score}/12 chicken pieces before sunset. Try another ride!`;draw();}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill();}
+function draw(){ctx.clearRect(0,0,W,H);drawSky();drawDesert();drawCowboy(W*.78,ground-74);drawOldPerson(W*.10,ground-66);for(let a of animals)drawAnimal(a);for(let o of items)drawChicken(o.x,o.y);drawPlayer();for(let p of particles){ctx.globalAlpha=Math.max(0,p.life*2);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,5,0,7);ctx.fill();}ctx.globalAlpha=1;}
+function drawSky(){let g=ctx.createLinearGradient(0,0,0,ground);g.addColorStop(0,'#58acd8');g.addColorStop(.75,'#91cee5');g.addColorStop(1,'#e8d69c');ctx.fillStyle=g;ctx.fillRect(0,0,W,ground);ctx.fillStyle='rgba(255,245,184,.9)';ctx.beginPath();ctx.arc(W*.82,ground*.23,38,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.78)';for(let x of [W*.12,W*.39,W*.66]){let y=80+(x%3)*18;ctx.beginPath();ctx.arc(x,y,18,0,7);ctx.arc(x+18,y+4,23,0,7);ctx.arc(x+38,y,17,0,7);ctx.fill();}}
+function drawDesert(){ctx.fillStyle='#db9b55';ctx.beginPath();ctx.moveTo(0,ground);ctx.quadraticCurveTo(W*.18,ground-70,W*.38,ground);ctx.quadraticCurveTo(W*.68,ground-95,W,ground);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();ctx.fillStyle='#b47a43';for(let i=0;i<16;i++){let x=(i*137+40)%W,y=ground+45+(i*53)%Math.max(80,H-ground-20);ctx.beginPath();ctx.ellipse(x,y,18,5,0,0,7);ctx.fill();}ctx.fillStyle='#6f9348';for(let x of [W*.05,W*.29,W*.58,W*.92])drawCactus(x,ground,25);}
+function drawCactus(x,y,s){ctx.fillStyle='#547c45';roundRect(x-s*.18,y-s*.75,s*.36,s*.75,9);roundRect(x-s*.42,y-s*.48,s*.25,s*.18,8);roundRect(x+s*.17,y-s*.58,s*.25,s*.18,8);ctx.fillStyle='#e6d5a2';ctx.fillRect(x-2,y-s*.65,3,5);}
+function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.rot);ctx.fillStyle='#b85d31';ctx.beginPath();ctx.arc(0,0,30,0,7);ctx.fill();ctx.strokeStyle='#f1a14a';ctx.lineWidth=7;ctx.beginPath();ctx.arc(0,0,22,0,Math.PI*1.7);ctx.stroke();ctx.fillStyle='#fff5c8';ctx.beginPath();ctx.arc(-8,-7,5,0,7);ctx.fill();ctx.restore();}
+function drawChicken(x,y){ctx.save();ctx.translate(x,y);ctx.fillStyle='#f8bd58';ctx.beginPath();ctx.ellipse(0,0,17,13,-.25,0,7);ctx.fill();ctx.strokeStyle='#7b3d20';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-9,-7);ctx.quadraticCurveTo(-3,4,8,-8);ctx.moveTo(3,7);ctx.quadraticCurveTo(8,0,13,6);ctx.stroke();ctx.restore();}
+function drawCowboy(x,y){ctx.save();ctx.translate(x,y);ctx.fillStyle='#6f4a2a';roundRect(-20,12,40,65,8);ctx.fillStyle='#f4dfae';ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.fill();ctx.fillStyle='#b46a32';roundRect(-13,38,26,18,5);ctx.fillStyle='#5b3824';ctx.beginPath();ctx.moveTo(-28,-11);ctx.lineTo(28,-11);ctx.lineTo(18,-25);ctx.lineTo(-16,-25);ctx.closePath();ctx.fill();ctx.fillRect(-16,-20,32,9);ctx.restore();}
+function drawOldPerson(x,y){ctx.save();ctx.translate(x,y);ctx.fillStyle='#7a816a';roundRect(-16,4,32,58,12);ctx.fillStyle='#d9bd91';ctx.beginPath();ctx.arc(0,-9,17,0,7);ctx.fill();ctx.fillStyle='#eee7cf';for(let i=-12;i<13;i+=8){ctx.beginPath();ctx.arc(i,-17,4,0,7);ctx.fill()}ctx.fillStyle='#eee4bd';ctx.beginPath();ctx.moveTo(-25,-26);ctx.lineTo(25,-26);ctx.lineTo(16,-38);ctx.lineTo(-18,-38);ctx.closePath();ctx.fill();ctx.restore();}
+function drawAnimal(a){ctx.save();ctx.translate(a.x,a.y);if(a.type==='tumble'){ctx.rotate(a.wobble);ctx.strokeStyle='#80552e';ctx.lineWidth=5;for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(0,0,22-i*5,0,7);ctx.stroke();}}else{ctx.fillStyle='#ad6d3e';ctx.beginPath();ctx.ellipse(0,0,27,20,0,0,7);ctx.fill();ctx.fillStyle='#73472d';ctx.beginPath();ctx.moveTo(-16,-12);ctx.lineTo(-21,-28);ctx.lineTo(-8,-17);ctx.moveTo(16,-12);ctx.lineTo(21,-28);ctx.lineTo(8,-17);ctx.fill();ctx.fillStyle='#fff4b8';ctx.beginPath();ctx.arc(-8,-3,3,0,7);ctx.arc(8,-3,3,0,7);ctx.fill();}ctx.restore();}
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Escape')running=false;if(e.code==='Space'||e.code==='KeyW'||e.code==='ArrowUp'){e.preventDefault();keys.touchJump=true;}});addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space'||e.code==='KeyW'||e.code==='ArrowUp')keys.touchJump=false;});
+function bind(id,key){let el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventPrevent?0:e.preventDefault();keys[key]=true;el.setPointerCapture(e.pointerId);});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false);}
+bind('left','touchLeft');bind('right','touchRight');
+reset();draw();
+})();
+</script>
+</body>
+</html>
