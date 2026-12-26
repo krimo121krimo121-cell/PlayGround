@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VICE CITY // DISTRICT 86</title><link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071119;color:#edf8ff;font-family:"Arial Narrow",Impact,sans-serif;user-select:none}canvas{position:fixed;inset:0;width:100%;height:100%;image-rendering:auto}.hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;left:24px;top:18px;display:flex;gap:12px;align-items:center}.logo{font-size:28px;font-style:italic;letter-spacing:-2px;text-shadow:3px 3px 0 #b90b55}.logo b{color:#ffcf3a}.cash{font-family:monospace;font-size:18px;color:#62ef9a}.wanted{margin-left:8px;display:flex;gap:5px}.star{width:18px;height:18px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 92%,50% 70%,21% 92%,32% 57%,2% 35%,39% 35%);background:#20303a}.star.on{background:#ffcf3a;filter:drop-shadow(0 0 5px #ffcf3a)}.mission{position:absolute;right:24px;top:18px;width:260px;background:linear-gradient(100deg,rgba(8,19,27,.88),rgba(8,19,27,.3));border-right:3px solid #ffcf3a;padding:10px 14px;text-align:right}.mission h3{margin:0;color:#ffcf3a;font-size:11px;letter-spacing:3px}.mission p{margin:5px 0 0;font-size:16px}.bars{position:absolute;left:24px;bottom:24px;width:220px}.barrow{height:10px;background:#14262d;margin:5px 0;transform:skewX(-15deg);overflow:hidden}.barrow i{display:block;height:100%;background:#ff5b78}.barrow.ammo i{background:#61c9ff}.weapon{position:absolute;right:24px;bottom:22px;text-align:right}.weapon .name{color:#ffcf3a;font-size:13px;letter-spacing:2px}.weapon .ammo{font-size:38px;font-family:monospace}.prompt{position:absolute;left:50%;bottom:115px;transform:translateX(-50%);padding:10px 18px;background:#061018d9;border:1px solid #66dff5;border-radius:3px;color:#fff;font-size:16px;opacity:0;transition:.15s}.prompt.show{opacity:1}.minimap{position:absolute;inset:auto;right:24px;bottom:86px;width:170px;height:170px;border:2px solid rgba(255,255,255,.5);border-radius:50%;overflow:hidden;background:#18303a;box-shadow:0 0 0 5px rgba(5,15,20,.7)}.controls{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px}.key{width:38px;height:38px;border:1px solid #78909b;border-radius:6px;background:#0b1b23cc;display:grid;place-items:center;font-family:monospace;font-size:13px}.touch{display:none}.touch .stick,.touch .fire,.touch .action{position:absolute;border-radius:50%;pointer-events:auto;border:1px solid #ffffff55;background:#09182088}.touch .stick{width:112px;height:112px;left:18px;bottom:28px}.touch .stick:after{content:"";position:absolute;width:48px;height:48px;border-radius:50%;left:32px;top:32px;background:#b4cbd455}.touch .fire{width:78px;height:78px;right:24px;bottom:32px;border-color:#ffcf3a88}.touch .action{width:62px;height:62px;right:112px;bottom:116px;border-color:#66dff588}.gameover{position:absolute;inset:0;background:#03090dbb;display:none;place-items:center;text-align:center}.gameover.show{display:grid}.gameover h1{font-size:72px;margin:0;color:#ffcf3a;letter-spacing:-4px}.gameover p{font-family:monospace}.gameover button{pointer-events:auto;background:#ffcf3a;border:0;padding:13px 28px;font-weight:bold;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+@media(pointer:coarse){.touch{display:block}.controls,.minimap{display:none}.bars{bottom:18px}.weapon{bottom:18px}.prompt{bottom:180px}.mission{top:12px}.top{top:10px}}
+@media(max-width:700px){.logo{font-size:20px}.mission{width:180px;top:56px;right:12px}.minimap{width:120px;height:120px}.bars{left:18px;bottom:142px;width:150px}.weapon{bottom:205px}.prompt{top:132px;bottom:auto}.top{left:12px}.mission{right:12px}}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div class="hud">
+<div class="top"><div class="logo">VICE <b>D86</b></div><div class="cash" id="cash">$000250</div><div class="wanted" id="wanted"></div></div>
+<div class="mission"><h3>CURRENT JOB</h3><p id="mission">Find the neon store</p></div>
+<div class="bars"><div class="barrow"><i id="health" style="width:100%"></i></div><div class="barrow ammo"><i id="armor" style="width:60%"></i></div></div>
+<div class="weapon"><div class="name" id="weapon">P9 COMPACT</div><div class="ammo"><span id="ammo">12</span> <small>/ <span id="reserve">84</span></small></div></div>
+<div class="prompt" id="prompt">[ E ] ROB STORE</div>
+<canvas class="minimap" id="map"></canvas>
+<div class="controls"><div class="key">W</div><div class="key">A</div><div class="key">S</div><div class="key">D</div><div class="key">E</div></div>
+<div class="touch"><div class="stick" id="stick"></div><div class="action" id="act"></div><div class="fire" id="fire"></div></div>
+<div class="gameover" id="gameover"><div><h1>WASTED</h1><p id="final">The city got you.</p><button id="restart">TRY AGAIN</button></div></div>
+</div>
+<script src="game.js"></script>
+</body></html>
