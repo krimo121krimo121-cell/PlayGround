@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Joe's Chicken Feast</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101313;color:#fff;font-family:Trebuchet MS,Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}.hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:18px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:flex-start}.score{font-size:clamp(19px,3vw,34px);font-weight:900;text-shadow:0 3px 0 #6a2810,0 5px 14px #000}.combo{font-size:13px;color:#ffe57a;margin-top:3px}.lives{display:flex;gap:6px}.life{width:30px;height:30px;border:3px solid #fff;border-radius:50%;background:#ffb832;box-shadow:0 3px 12px #000}.life.off{filter:grayscale(1);opacity:.35}.center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.panel{text-align:center;background:rgba(18,24,23,.92);border:2px solid #f2c46d;border-radius:24px;padding:28px 38px;box-shadow:0 18px 50px #000;pointer-events:auto;max-width:min(560px,calc(100% - 30px));backdrop-filter:blur(8px)}.panel h1{margin:0 0 8px;font-size:clamp(38px,8vw,74px);line-height:.9;color:#ffc95a;text-shadow:0 5px 0 #a64b25}.panel p{margin:10px 0 20px;color:#dce7df}.panel button{border:0;border-radius:999px;background:#ef7439;color:#fff;font-size:20px;font-weight:900;padding:14px 28px;cursor:pointer;box-shadow:0 7px 0 #9e3e20}.panel button:active{transform:translateY(5px);box-shadow:0 2px 0 #9e3e20}.stick{position:absolute;left:24px;bottom:24px;width:112px;height:112px;border:2px solid rgba(255,255,255,.22);border-radius:50%;background:rgba(20,30,28,.28);display:none}.knob{position:absolute;width:52px;height:52px;left:30px;top:30px;border-radius:50%;background:rgba(255,231,173,.75);box-shadow:0 4px 12px #000}@media(pointer:coarse),(max-width:800px){.stick{display:block}.top{top:12px;left:12px;right:12px}.life{width:24px;height:24px}}.flash{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-weight:900;font-size:24px;color:#fff5b0;text-shadow:0 3px 8px #000;opacity:0}.flash.go{animation:pop 700ms ease}@keyframes pop{0%{opacity:0;transform:translate(-50%,15px) scale(.7)}20%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-30px) scale(.9)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+ <div class="top"><div><div class="score">CHICKENS <span id="score">0</span></div><div class="combo" id="combo">FEAST SIZE 0</div></div><div class="lives" id="lives"></div></div>
+ <div class="flash" id="flash">GOBBLE!</div>
+ <div class="center" id="menu"><div class="panel"><h1>CHICKEN<br>CHASE</h1><p>Eat chickens. Get bigger. Don't get caught.</p><button id="play">FEAST!</button></div></div>
+ <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
+</div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize;
+resize();
+let state='menu',joe,chicks=[],effects=[],score,combo,comboTime,lives,spawnClock,last=0,shake=0;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLower?e.key.toLower():e.key]=true});addEventListener('keyup',e=>keys[e.key.toLower?e.key.toLower():e.key]=false);
+function rnd(a,b){return a+Math.random()*(b-a)}
+function reset(){joe={x:W/2,y:H/2,r:20,vx:0,vy:0,dir:1,stomp:0};chicks=[];effects=[];score=0;combo=0;comboTime=0;lives=3;spawnClock=0;updateLives();document.getElementById('score').textContent='0';document.getElementById('combo').textContent='FEAST SIZE 0'}
+function updateLives(){const el=document.getElementById('lives');el.innerHTML='';for(let i=0;i<3;i++){let d=document.createElement('div');d.className='life'+(i>=lives?' off':'');el.appendChild(d)}}
+function start(){reset();state='play';document.getElementById('menu').style.display='none'}document.getElementById('play').onclick=start;
+function end(){state='over';let m=document.getElementById('menu');m.style.display='flex';m.querySelector('h1').innerHTML='FEAST OVER';m.querySelector('p').innerHTML=`You ate ${score} chicken${score===1?'':'s'} and reached size ${Math.floor(joe.r)}.`;m.querySelector('button').textContent='EAT AGAIN'}
+// touch joystick
+let touchId=null,tx=0,ty=0;const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+stick.addEventListener('pointerdown',e=>{touchId=e.pointerId;stick.setPointerCapture(e.pointerId);touch(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===touchId)touch(e)});stick.addEventListener('pointerup',()=>{touchId=null;tx=ty=0;knob.style.transform='translate(0,0)' });
+function touch(e){let r=stick.getBoundingRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;tx=Math.max(-1,Math.min(1,(e.clientX-cx)/42));ty=Math.max(-1,Math.min(1,(e.clientY-cy)/42));knob.style.transform=`translate(${tx*28}px,${ty*28}px)`}
+function spawn(){let side=Math.floor(Math.random()*4),x,y;if(side===0){x=rnd(-20,W+20);y=-25}else if(side===1){x=W+25;y=rnd(-20,H+20)}else if(side===2){x=rnd(-20,W+20);y=H+25}else{x=-25;y=rnd(-20,H+20)}chicks.push({x,y,r:rnd(10,14),vx:0,vy:0,phase:rnd(0,6.28),speed:rnd(50,95)+Math.min(score*1.2,45),feather:false})}
+function flash(txt){let f=document.getElementById('flash');f.textContent=txt;f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
+function update(dt){if(state!=='play')return;let ax=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+tx,ay=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+ty;if(ax&&ay){ax*=.707;ay*=.707}let sp=150+Math.min(joe.r*.35,60);joe.vx=joe.vx*.75+ax*sp*.25;joe.vy=joe.vy*.75+ay*sp*.25;if(Math.abs(joe.vx)+Math.abs(joe.vy)>.1)joe.dir=joe.vx>=0?1:-1;joe.x+=joe.vx*dt;joe.y+=joe.vy*dt;joe.x=Math.max(joe.r,Math.min(W-joe.r,joe.x));joe.y=Math.max(joe.r,Math.min(H-joe.r,joe.y));joe.stomp+=dt*(5+Math.hypot(joe.vx,joe.vy)/40);
+ spawnClock-=dt;if(spawnClock<=0){spawn();spawnClock=Math.max(.22,1.05-score*.025)}
+ comboTime-=dt;if(comboTime<=0)combo=0;
+ for(let i=chicks.length-1;i>=0;i--){let c=chicks[i],dx=joe.x-c.x,dy=joe.y-c.y,d=Math.hypot(dx,dy)||1;if(d<220){c.vx=(c.vx*.94+(dx/d)*c.speed*.06);c.vy=(c.vy*.94+(dy/d)*c.speed*.06)}else{c.vx=c.vx*.92;c.vy=c.vy*.92;c.phase+=dt*2;c.vx+=Math.cos(c.phase)*8*dt;c.vy+=Math.sin(c.phase*1.3)*8*dt}c.x+=c.vx*dt;c.y+=c.vy*dt;
+  if(d<joe.r+c.r*.7){score++;combo++;comboTime=2;joe.r=Math.min(70,joe.r+1.18);document.getElementById('score').textContent=score;document.getElementById('combo').textContent='FEAST SIZE '+Math.floor(joe.r);effects.push({x:c.x,y:c.y,t:0,text:['NOM!','TASTY!','GOBBLE!','CRUNCH!'][Math.floor(Math.random()*4)]});if(combo>1&&combo%5===0)flash(combo+' CHICKEN COMBO!');chicks.splice(i,1);continue}
+  if(c.x<-70||c.x>W+70||c.y<-70||c.y>H+70)chicks.splice(i,1)
+ }
+ for(let i=effects.length-1;i>=0;i--){effects[i].t+=dt;if(effects[i].t>1)effects.splice(i,1)}shake*=.85}
+function oval(x,y,rx,ry,a=0){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.beginPath();ctx.ellipse(0,0,rx,ry,0,0,Math.PI*2);ctx.fill();ctx.restore()}
+function drawChicken(c){ctx.save();ctx.translate(c.x,c.y);ctx.rotate(Math.atan2(c.vy,c.vx)+Math.PI/2);ctx.scale(.85,.85);ctx.fillStyle='#f1bd28';oval(0,0,10,13);ctx.fillStyle='#fff7dc';oval(-7,2,6,9,-.4);oval(7,2,6,9,.4);ctx.fillStyle='#ffe8a1';oval(0,-10,7,8);ctx.fillStyle='#ef5b43';ctx.beginPath();ctx.moveTo(-3,-17);ctx.lineTo(-1,-22);ctx.lineTo(2,-17);ctx.fill();ctx.beginPath();ctx.moveTo(1,-17);ctx.lineTo(4,-22);ctx.lineTo(5,-16);ctx.fill();ctx.fillStyle='#292a27';ctx.beginPath();ctx.arc(-3,-10,1.2,0,7);ctx.arc(3,-10,1.2,0,7);ctx.fill();ctx.fillStyle='#ee8c32';ctx.beginPath();ctx.moveTo(-3,-6);ctx.lineTo(0,-2);ctx.lineTo(3,-6);ctx.fill();ctx.restore()}
+function drawJoe(){ctx.save();ctx.translate(joe.x,joe.y);ctx.scale(joe.dir,1);let bob=Math.sin(joe.stomp)*Math.min(3,joe.r*.12);ctx.translate(0,bob);ctx.fillStyle='#9d5a34';oval(0,5,joe.r*.8,joe.r*.72);ctx.fillStyle='#c98a55';oval(-joe.r*.52,6,joe.r*.32,joe.r*.42,-.3);oval(joe.r*.52,6,joe.r*.32,joe.r*.42,.3);ctx.fillStyle='#f3cda1';oval(0,-joe.r*.38,joe.r*.72,joe.r*.62);ctx.fillStyle='#2a241f';oval(-joe.r*.24,-joe.r*.43,joe.r*.06,joe.r*.085);oval(joe.r*.24,-joe.r*.43,joe.r*.06,joe.r*.085);ctx.fillStyle='#9d5a34';oval(-joe.r*.82,-joe.r*.25,joe.r*.16,joe.r*.24,.4);oval(joe.r*.82,-joe.r*.25,joe.r*.16,joe.r*.24,-.4);ctx.fillStyle='#f0b078';ctx.beginPath();ctx.ellipse(0,-joe.r*.22,joe.r*.12,joe.r*.09,0,0,7);ctx.fill();ctx.fillStyle='#fff';oval(0,joe.r*.05,joe.r*.23,joe.r*.12);ctx.fillStyle='#342a24';ctx.beginPath();ctx.arc(0,joe.r*.01,joe.r*.025,0,7);ctx.fill();ctx.restore()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.save();if(shake){ctx.translate(rnd(-shake,shake),rnd(-shake,shake))}let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#8ec4a2');g.addColorStop(.55,'#c3b56d');g.addColorStop(1,'#7d9854');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.globalAlpha=.12;ctx.fillStyle='#fff';for(let x=-50;x<W+50;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.quadraticCurveTo(x+30,H*.5,x-10,H);ctx.stroke()}ctx.globalAlpha=1;
+ chicks.forEach(drawChicken);effects.forEach(e=>{ctx.globalAlpha=1-e.t;ctx.fillStyle='#fff4a8';ctx.font='900 18px Trebuchet MS';ctx.textAlign='center';ctx.fillText(e.text,e.x,e.y-30-e.t*35)});ctx.globalAlpha=1;drawJoe();ctx.restore()}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
